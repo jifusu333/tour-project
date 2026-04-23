@@ -123,3 +123,31 @@
 	color:#fff;
 
 }
+.tour-tabs {
+	width:1263px;
+	margin:0 auto 20px auto;
+	text-align: center;
+}
+.tour-tabs ul {
+	display: inline-block;
+	background: #f5f5f5;
+	border-radius: 5px;
+	padding: 5px;
+}
+.tour-tabs li {
+	display: inline-block;
+	margin: 0 2px;
+}
+.tour-tabs li a {
+	display: block;
+	padding: 8px 20px;
+	color: #666;
+	font-size: 16px;
+	border-radius: 4px;
+	transition: all 0.3s ease;
+}
+.tour-tabs li a:hover,
+.tour-tabs li a.active {
+	background: #458b00;
+	color: #fff;
+}
