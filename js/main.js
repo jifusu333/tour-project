@@ -342,114 +342,237 @@ function createAuthModal() {
 }
 
 function initTicketForm() {
-    var typeContainer = document.querySelector('.ticket form .type');
-    if (!typeContainer) return;
-
-    var typeHTML = typeContainer.innerHTML;
-    typeContainer.innerHTML = `
-        <span>航班类型：
-            <button type="button" class="trip-type active" data-type="oneway">单程</button>
-            <button type="button" class="trip-type" data-type="roundtrip">往返</button>
-        </span>
-    `;
-
-    var returnCityGroup = document.querySelectorAll('.ticket form .left p')[1];
-    var returnDateGroup = document.querySelectorAll('.ticket form .center p')[1];
-
     var tripTypes = document.querySelectorAll('.trip-type');
-    tripTypes.forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            tripTypes.forEach(function(t) {
-                t.classList.remove('active');
-            });
-            this.classList.add('active');
+    var returnCityGroup = document.querySelector('.return-city-group');
+    var returnDateGroup = document.querySelector('.return-date-group');
 
-            var type = this.getAttribute('data-type');
-            if (type === 'roundtrip') {
-                if (returnCityGroup) returnCityGroup.style.display = 'block';
-                if (returnDateGroup) returnDateGroup.style.display = 'block';
-            } else {
-                if (returnCityGroup) returnCityGroup.style.display = 'none';
-                if (returnDateGroup) returnDateGroup.style.display = 'none';
-            }
+    if (tripTypes.length > 0) {
+        tripTypes.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                tripTypes.forEach(function(t) {
+                    t.classList.remove('active');
+                });
+                this.classList.add('active');
+
+                var type = this.getAttribute('data-type');
+                if (type === 'roundtrip') {
+                    if (returnCityGroup) returnCityGroup.style.display = 'block';
+                    if (returnDateGroup) returnDateGroup.style.display = 'block';
+                } else {
+                    if (returnCityGroup) returnCityGroup.style.display = 'none';
+                    if (returnDateGroup) returnDateGroup.style.display = 'none';
+                }
+                calculatePrice();
+            });
         });
-    });
+    }
 
-    var fromCityInput = document.querySelector('.ticket form input[name="from_city"]');
-    if (fromCityInput) {
-        var fromCityP = fromCityInput.parentElement;
-        var fromCityHTML = fromCityP.innerHTML;
-        fromCityP.innerHTML = fromCityHTML.replace(
-            '<input type="text" name="from_city"',
-            '<input type="text" name="from_city" id="fromCity"'
-        );
-        fromCityInput = document.getElementById('fromCity');
-        if (fromCityInput) {
-            fromCityInput.type = 'text';
-            fromCityInput.placeholder = '选择出发城市';
-            fromCityInput.readOnly = true;
-            fromCityInput.style.cursor = 'pointer';
+    var passengerList = document.getElementById('passengerList');
+    var adultCount = document.getElementById('adult_count');
+    var childCount = document.getElementById('child_count');
+    var cabinClass = document.getElementById('cabin_class');
 
-            var fromCitySelect = document.createElement('select');
-            fromCitySelect.id = 'fromCitySelect';
-            fromCitySelect.innerHTML = `
-                <option value="">选择出发城市</option>
-                <option value="北京">北京</option>
-                <option value="上海">上海</option>
-                <option value="广州">广州</option>
-                <option value="深圳">深圳</option>
-                <option value="成都">成都</option>
-                <option value="杭州">杭州</option>
-                <option value="南京">南京</option>
-                <option value="重庆">重庆</option>
-            `;
-            fromCitySelect.style.display = 'none';
-            fromCityP.appendChild(fromCitySelect);
-
-            fromCityInput.addEventListener('click', function() {
-                fromCitySelect.style.display = 'block';
-                fromCityInput.style.display = 'none';
-                fromCitySelect.focus();
-            });
-
-            fromCitySelect.addEventListener('change', function() {
-                fromCityInput.value = this.value;
-                fromCitySelect.style.display = 'none';
-                fromCityInput.style.display = 'inline-block';
-            });
+    function generatePassengerInputs() {
+        if (!passengerList) return;
+        
+        var adults = parseInt(adultCount ? adultCount.value : 1);
+        var children = parseInt(childCount ? childCount.value : 0);
+        
+        passengerList.innerHTML = '';
+        
+        for (var i = 0; i < adults; i++) {
+            addPassengerRow('成人', i + 1);
+        }
+        
+        for (var i = 0; i < children; i++) {
+            addPassengerRow('儿童', i + 1);
         }
     }
 
-    var dateInputs = document.querySelectorAll('.ticket form .center input');
-    dateInputs.forEach(function(input, index) {
-        input.type = 'date';
-        if (index === 0) {
-            input.placeholder = '选择出发日期';
-        } else {
-            input.placeholder = '选择返回日期';
-        }
+    function addPassengerRow(type, num) {
+        var row = document.createElement('div');
+        row.className = 'passenger-info';
+        row.innerHTML = `
+            <h4>${type}${num} - 乘客信息</h4>
+            <div class="passenger-row">
+                <input type="text" class="passenger-name" placeholder="姓名（与证件一致）">
+                <select class="id-type">
+                    <option value="id">身份证</option>
+                    <option value="passport">护照</option>
+                    <option value="other">其他</option>
+                </select>
+                <input type="text" class="passenger-id" placeholder="证件号码">
+            </div>
+        `;
+        passengerList.appendChild(row);
+    }
+
+    generatePassengerInputs();
+
+    if (adultCount) {
+        adultCount.addEventListener('change', function() {
+            generatePassengerInputs();
+            calculatePrice();
+        });
+    }
+
+    if (childCount) {
+        childCount.addEventListener('change', function() {
+            generatePassengerInputs();
+            calculatePrice();
+        });
+    }
+
+    if (cabinClass) {
+        cabinClass.addEventListener('change', calculatePrice);
+    }
+
+    var fromCitySelect = document.getElementById('from_city');
+    var toCitySelect = document.getElementById('to_city');
+
+    if (fromCitySelect) {
+        fromCitySelect.addEventListener('change', function() {
+            if (toCitySelect && toCitySelect.value === this.value) {
+                alert('目的城市不能与出发城市相同');
+                toCitySelect.value = '';
+            }
+            calculatePrice();
+        });
+    }
+
+    if (toCitySelect) {
+        toCitySelect.addEventListener('change', function() {
+            if (fromCitySelect && fromCitySelect.value === this.value) {
+                alert('出发城市不能与目的城市相同');
+                this.value = '';
+            }
+            calculatePrice();
+        });
+    }
+
+    var hotCities = document.querySelectorAll('.hot-city');
+    hotCities.forEach(function(city) {
+        city.addEventListener('click', function(e) {
+            e.preventDefault();
+            var cityName = this.getAttribute('data-city');
+            if (fromCitySelect && !fromCitySelect.value) {
+                fromCitySelect.value = cityName;
+            } else if (toCitySelect) {
+                toCitySelect.value = cityName;
+            }
+            calculatePrice();
+        });
     });
 
-    var submitBtn = document.querySelector('.ticket form .submit');
-    if (submitBtn) {
-        submitBtn.addEventListener('click', function(e) {
+    function calculatePrice() {
+        var totalPriceEl = document.getElementById('totalPrice');
+        if (!totalPriceEl) return;
+
+        var fromCity = fromCitySelect ? fromCitySelect.value : '';
+        var toCity = toCitySelect ? toCitySelect.value : '';
+        
+        if (!fromCity || !toCity) {
+            totalPriceEl.textContent = '0';
+            return;
+        }
+
+        var basePrice = getBasePrice(fromCity, toCity);
+        var adults = parseInt(adultCount ? adultCount.value : 1);
+        var children = parseInt(childCount ? childCount.value : 0);
+        
+        var selectedOption = cabinClass ? cabinClass.options[cabinClass.selectedIndex] : null;
+        var multiplier = selectedOption ? parseFloat(selectedOption.getAttribute('data-multiplier')) : 1;
+
+        var activeType = document.querySelector('.trip-type.active');
+        var isRoundTrip = activeType && activeType.getAttribute('data-type') === 'roundtrip';
+        var tripMultiplier = isRoundTrip ? 2 : 1;
+
+        var total = Math.round(basePrice * (adults + children * 0.5) * multiplier * tripMultiplier);
+        totalPriceEl.textContent = total;
+    }
+
+    function getBasePrice(from, to) {
+        var flightRows = document.querySelectorAll('.flight-row');
+        for (var i = 0; i < flightRows.length; i++) {
+            var row = flightRows[i];
+            var rowFrom = row.getAttribute('data-from');
+            var rowTo = row.getAttribute('data-to');
+            if (rowFrom === from && rowTo === to) {
+                return parseInt(row.getAttribute('data-price'));
+            }
+        }
+        var priceMap = {
+            '北京-上海': 500,
+            '北京-广州': 600,
+            '北京-深圳': 550,
+            '北京-成都': 700,
+            '北京-杭州': 450,
+            '北京-重庆': 550,
+            '北京-南京': 400,
+            '北京-厦门': 600,
+            '北京-西安': 400,
+            '上海-广州': 800,
+            '上海-深圳': 700,
+            '上海-成都': 900,
+            '上海-杭州': 200,
+            '上海-重庆': 850,
+            '上海-南京': 150,
+            '上海-厦门': 500,
+            '上海-西安': 600,
+            '广州-成都': 700,
+            '广州-深圳': 100,
+            '广州-杭州': 600,
+            '广州-重庆': 650,
+            '广州-南京': 700,
+            '广州-厦门': 400,
+            '广州-西安': 800,
+            '深圳-成都': 650,
+            '深圳-杭州': 550,
+            '深圳-重庆': 600,
+            '深圳-南京': 650,
+            '深圳-厦门': 350,
+            '深圳-西安': 750,
+            '成都-杭州': 800,
+            '成都-重庆': 300,
+            '成都-南京': 750,
+            '成都-厦门': 850,
+            '成都-西安': 500,
+            '杭州-重庆': 700,
+            '杭州-南京': 200,
+            '杭州-厦门': 450,
+            '杭州-西安': 550,
+            '重庆-南京': 600,
+            '重庆-厦门': 700,
+            '重庆-西安': 400,
+            '南京-厦门': 500,
+            '南京-西安': 450,
+            '厦门-西安': 600
+        };
+        var key = from + '-' + to;
+        var reverseKey = to + '-' + from;
+        return priceMap[key] || priceMap[reverseKey] || 500;
+    }
+
+    var bookBtn = document.getElementById('bookBtn');
+    if (bookBtn) {
+        bookBtn.addEventListener('click', function(e) {
             e.preventDefault();
 
-            var fromCity = document.querySelector('.ticket form input[name="from_city"]');
-            var toCity = document.querySelectorAll('.ticket form .left input')[1];
-            var fromDate = document.querySelectorAll('.ticket form .center input')[0];
-            var toDate = document.querySelectorAll('.ticket form .center input')[1];
+            var fromCity = document.getElementById('from_city');
+            var toCity = document.getElementById('to_city');
+            var fromDate = document.getElementById('from_date');
+            var returnDate = document.getElementById('return_date');
 
             var activeType = document.querySelector('.trip-type.active');
             var isRoundTrip = activeType && activeType.getAttribute('data-type') === 'roundtrip';
 
-            if (!fromCity || !fromCity.value.trim()) {
+            if (!fromCity || !fromCity.value) {
                 alert('请选择出发城市');
                 return;
             }
 
-            if (!toCity || !toCity.value.trim()) {
-                alert('请输入目的城市');
+            if (!toCity || !toCity.value) {
+                alert('请选择目的城市');
                 return;
             }
 
@@ -458,21 +581,101 @@ function initTicketForm() {
                 return;
             }
 
-            if (isRoundTrip && (!toDate || !toDate.value)) {
+            if (isRoundTrip && (!returnDate || !returnDate.value)) {
                 alert('请选择返回日期');
                 return;
             }
 
-            if (isRoundTrip && toDate && fromDate.value > toDate.value) {
+            if (isRoundTrip && returnDate && fromDate.value > returnDate.value) {
                 alert('返回日期不能早于出发日期');
                 return;
             }
 
+            var passengerNames = document.querySelectorAll('.passenger-name');
+            var passengerIds = document.querySelectorAll('.passenger-id');
+            var allFilled = true;
+            passengerNames.forEach(function(input) {
+                if (!input.value.trim()) {
+                    allFilled = false;
+                }
+            });
+            passengerIds.forEach(function(input) {
+                if (!input.value.trim()) {
+                    allFilled = false;
+                }
+            });
+
+            if (!allFilled) {
+                alert('请填写所有乘客的姓名和证件号码');
+                return;
+            }
+
+            var contactName = document.getElementById('contact_name');
+            var contactPhone = document.getElementById('contact_phone');
+            var contactEmail = document.getElementById('contact_email');
+
+            if (!contactName || !contactName.value.trim()) {
+                alert('请填写联系人姓名');
+                return;
+            }
+
+            if (!contactPhone || !contactPhone.value.trim()) {
+                alert('请填写联系电话');
+                return;
+            }
+
+            var phoneRegex = /^1[3-9]\d{9}$/;
+            if (!phoneRegex.test(contactPhone.value.trim())) {
+                alert('请输入正确的手机号码');
+                return;
+            }
+
+            if (contactEmail && contactEmail.value.trim()) {
+                var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailRegex.test(contactEmail.value.trim())) {
+                    alert('请输入正确的邮箱地址');
+                    return;
+                }
+            }
+
+            var totalPrice = document.getElementById('totalPrice');
+            var adults = parseInt(adultCount ? adultCount.value : 1);
+            var children = parseInt(childCount ? childCount.value : 0);
+            var selectedCabin = cabinClass.options[cabinClass.selectedIndex].text;
+
+            var bookingInfo = {
+                fromCity: fromCity.value,
+                toCity: toCity.value,
+                fromDate: fromDate.value,
+                returnDate: isRoundTrip ? returnDate.value : null,
+                tripType: isRoundTrip ? '往返' : '单程',
+                cabinClass: selectedCabin,
+                adults: adults,
+                children: children,
+                totalPrice: totalPrice ? totalPrice.textContent : 0,
+                contactName: contactName.value,
+                contactPhone: contactPhone.value,
+                contactEmail: contactEmail ? contactEmail.value : '',
+                bookingTime: new Date().toLocaleString()
+            };
+
+            var bookings = JSON.parse(localStorage.getItem('ticketBookings') || '[]');
+            bookings.push(bookingInfo);
+            localStorage.setItem('ticketBookings', JSON.stringify(bookings));
+
             alert('预订成功！\n\n' +
+                '预订信息：\n' +
+                '------------------------\n' +
                 '航线：' + fromCity.value + ' → ' + toCity.value + '\n' +
                 '类型：' + (isRoundTrip ? '往返' : '单程') + '\n' +
                 '出发日期：' + fromDate.value +
-                (isRoundTrip ? '\n返回日期：' + toDate.value : ''));
+                (isRoundTrip ? '\n返回日期：' + returnDate.value : '') + '\n' +
+                '舱位：' + selectedCabin + '\n' +
+                '人数：成人' + adults + '人，儿童' + children + '人\n' +
+                '------------------------\n' +
+                '总价：¥' + (totalPrice ? totalPrice.textContent : 0) + '\n' +
+                '------------------------\n' +
+                '预订已保存到本地，请妥善保存您的信息！');
         });
     }
 
@@ -481,13 +684,22 @@ function initTicketForm() {
         link.addEventListener('click', function(e) {
             e.preventDefault();
             var row = this.closest('tr');
+            var fromCity = row.getAttribute('data-from');
+            var toCity = row.getAttribute('data-to');
+            var price = row.getAttribute('data-price');
             var cells = row.querySelectorAll('td');
-            if (cells.length >= 3) {
-                alert('预订成功！\n\n' +
-                    '航线：' + cells[0].textContent + '\n' +
-                    '日期：' + cells[1].textContent + '\n' +
-                    '价格：' + cells[2].textContent);
+
+            if (fromCity && fromCitySelect) {
+                fromCitySelect.value = fromCity;
             }
+            if (toCity && toCitySelect) {
+                toCitySelect.value = toCity;
+            }
+            calculatePrice();
+
+            alert('已为您填充航班信息，请继续填写乘客信息完成预订！\n\n' +
+                '航线：' + (cells[0] ? cells[0].textContent : '') + '\n' +
+                '价格：' + (cells[2] ? cells[2].textContent : ''));
         });
     });
 }
