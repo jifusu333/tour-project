@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initInfoTabs();
     initAuth();
     initTicketForm();
+    initInfoPurchase();
 });
 
 function initTourTabs() {
@@ -702,4 +703,279 @@ function initTicketForm() {
                 '价格：' + (cells[2] ? cells[2].textContent : ''));
         });
     });
+}
+
+function initInfoPurchase() {
+    createTourPurchaseModal();
+
+    var purchaseBtns = document.querySelectorAll('.list.information .reserve a');
+    if (purchaseBtns.length === 0) return;
+
+    purchaseBtns.forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            var figure = this.closest('.tour');
+            if (!figure) return;
+
+            var titleEl = figure.querySelector('h3');
+            var priceEl = figure.querySelector('.price strong');
+            var originalPriceEl = figure.querySelector('.price s');
+            var typeEl = figure.querySelector('.type');
+            var discEl = figure.querySelector('.disc span');
+            var footerEl = figure.querySelector('.footer time');
+
+            var title = titleEl ? titleEl.textContent : '';
+            var price = priceEl ? priceEl.textContent : '0';
+            var originalPrice = originalPriceEl ? originalPriceEl.textContent : '';
+            var type = typeEl ? typeEl.textContent : '';
+            var discount = discEl ? discEl.textContent : '';
+            var deadline = footerEl ? footerEl.textContent : '';
+            var tourType = figure.getAttribute('data-type') || 'hot';
+            var tourLabel = tourType === 'special' ? '限时特价' : '热门折扣';
+
+            var modalTitle = document.getElementById('tourPurchaseTitle');
+            var modalType = document.getElementById('tourPurchaseType');
+            var modalPrice = document.getElementById('tourPurchasePrice');
+            var modalDiscount = document.getElementById('tourPurchaseDiscount');
+            var modalDeadline = document.getElementById('tourPurchaseDeadline');
+
+            if (modalTitle) modalTitle.textContent = title;
+            if (modalType) modalType.textContent = tourLabel + ' - ' + type;
+            if (modalPrice) {
+                modalPrice.innerHTML = '¥<strong>' + price + '</strong>' + (originalPrice ? ' <s>' + originalPrice + '</s>' : '');
+            }
+            if (modalDiscount) modalDiscount.textContent = discount;
+            if (modalDeadline) modalDeadline.textContent = deadline;
+
+            document.getElementById('tourPurchaseAdultCount').value = '1';
+            document.getElementById('tourPurchaseChildCount').value = '0';
+            document.getElementById('tourPurchaseContactName').value = '';
+            document.getElementById('tourPurchaseContactPhone').value = '';
+            document.getElementById('tourPurchaseContactEmail').value = '';
+
+            updateTourTotalPrice(price);
+
+            var purchaseModal = document.getElementById('tourPurchaseModal');
+            if (purchaseModal) {
+                purchaseModal.style.display = 'block';
+            }
+        });
+    });
+
+    var closeBtn = document.querySelector('#tourPurchaseModal .close');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function() {
+            var purchaseModal = document.getElementById('tourPurchaseModal');
+            if (purchaseModal) purchaseModal.style.display = 'none';
+        });
+    }
+
+    window.addEventListener('click', function(e) {
+        var purchaseModal = document.getElementById('tourPurchaseModal');
+        if (purchaseModal && e.target === purchaseModal) {
+            purchaseModal.style.display = 'none';
+        }
+    });
+
+    var adultCount = document.getElementById('tourPurchaseAdultCount');
+    var childCount = document.getElementById('tourPurchaseChildCount');
+    var priceEl = document.getElementById('tourPurchasePrice');
+    
+    function updateTourTotalPrice(basePrice) {
+        var totalEl = document.getElementById('tourPurchaseTotalPrice');
+        if (!totalEl) return;
+
+        var adults = parseInt(adultCount ? adultCount.value : 1);
+        var children = parseInt(childCount ? childCount.value : 0);
+        var base = parseInt(basePrice);
+
+        if (isNaN(base)) base = 0;
+
+        var total = Math.round(base * (adults + children * 0.6));
+        totalEl.innerHTML = '¥<strong>' + total + '</strong>';
+    }
+
+    if (adultCount) {
+        adultCount.addEventListener('change', function() {
+            var base = getBasePriceFromModal();
+            updateTourTotalPrice(base);
+        });
+    }
+
+    if (childCount) {
+        childCount.addEventListener('change', function() {
+            var base = getBasePriceFromModal();
+            updateTourTotalPrice(base);
+        });
+    }
+
+    function getBasePriceFromModal() {
+        var priceEl = document.getElementById('tourPurchasePrice');
+        if (!priceEl) return 0;
+        var strongEl = priceEl.querySelector('strong');
+        if (strongEl) {
+            var priceText = strongEl.textContent.replace(/[^\d]/g, '');
+            return parseInt(priceText) || 0;
+        }
+        return 0;
+    }
+
+    var submitBtn = document.getElementById('tourPurchaseSubmit');
+    if (submitBtn) {
+        submitBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+
+            var contactName = document.getElementById('tourPurchaseContactName');
+            var contactPhone = document.getElementById('tourPurchaseContactPhone');
+            var contactEmail = document.getElementById('tourPurchaseContactEmail');
+
+            if (!contactName || !contactName.value.trim()) {
+                alert('请填写联系人姓名');
+                return;
+            }
+
+            if (!contactPhone || !contactPhone.value.trim()) {
+                alert('请填写联系电话');
+                return;
+            }
+
+            var phoneRegex = /^1[3-9]\d{9}$/;
+            if (!phoneRegex.test(contactPhone.value.trim())) {
+                alert('请输入正确的手机号码');
+                return;
+            }
+
+            if (contactEmail && contactEmail.value.trim()) {
+                var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailRegex.test(contactEmail.value.trim())) {
+                    alert('请输入正确的邮箱地址');
+                    return;
+                }
+            }
+
+            var title = document.getElementById('tourPurchaseTitle');
+            var type = document.getElementById('tourPurchaseType');
+            var deadline = document.getElementById('tourPurchaseDeadline');
+            var adults = parseInt(adultCount ? adultCount.value : 1);
+            var children = parseInt(childCount ? childCount.value : 0);
+            var totalEl = document.getElementById('tourPurchaseTotalPrice');
+            var totalPrice = totalEl ? totalEl.textContent : '';
+
+            var purchaseInfo = {
+                title: title ? title.textContent : '',
+                type: type ? type.textContent : '',
+                deadline: deadline ? deadline.textContent : '',
+                adults: adults,
+                children: children,
+                totalPrice: totalPrice,
+                contactName: contactName.value,
+                contactPhone: contactPhone.value,
+                contactEmail: contactEmail ? contactEmail.value : '',
+                purchaseTime: new Date().toLocaleString()
+            };
+
+            var purchases = JSON.parse(localStorage.getItem('tourPurchases') || '[]');
+            purchases.push(purchaseInfo);
+            localStorage.setItem('tourPurchases', JSON.stringify(purchases));
+
+            alert('预订成功！\n\n' +
+                '预订信息：\n' +
+                '------------------------\n' +
+                '产品：' + (title ? title.textContent : '') + '\n' +
+                '类型：' + (type ? type.textContent : '') + '\n' +
+                '人数：成人' + adults + '人，儿童' + children + '人\n' +
+                '------------------------\n' +
+                '总价：' + totalPrice + '\n' +
+                '------------------------\n' +
+                '联系人：' + contactName.value + '\n' +
+                '联系电话：' + contactPhone.value + '\n' +
+                '------------------------\n' +
+                '预订已保存到本地，请妥善保存您的信息！');
+
+            var purchaseModal = document.getElementById('tourPurchaseModal');
+            if (purchaseModal) purchaseModal.style.display = 'none';
+        });
+    }
+}
+
+function createTourPurchaseModal() {
+    var modalHTML = `
+    <div id="tourPurchaseModal" class="modal">
+        <div class="modal-content" style="width: 500px; max-width: 95%;">
+            <span class="close">&times;</span>
+            <h2>旅游预订</h2>
+            <div class="auth-form" style="padding: 20px;">
+                <div class="tour-info-summary" style="background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+                    <h3 id="tourPurchaseTitle" style="font-size: 16px; margin: 0 0 10px 0; color: #333;"></h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <span id="tourPurchaseType" style="color: #666; font-size: 14px;"></span>
+                        <span id="tourPurchasePrice" style="font-size: 18px; color: #f60;"></span>
+                    </div>
+                    <div style="margin-top: 10px; font-size: 13px; color: #999;">
+                        <span>折扣：<strong id="tourPurchaseDiscount" style="color: #458b00;"></strong></span>
+                        <span style="margin-left: 20px;">截止日期：<strong id="tourPurchaseDeadline" style="color: #333;"></strong></span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>出行人数</label>
+                    <div style="display: flex; gap: 20px;">
+                        <div style="flex: 1;">
+                            <label style="font-size: 13px; color: #666; display: block; margin-bottom: 5px;">成人</label>
+                            <select id="tourPurchaseAdultCount" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px;">
+                                <option value="1">1人</option>
+                                <option value="2">2人</option>
+                                <option value="3">3人</option>
+                                <option value="4">4人</option>
+                                <option value="5">5人</option>
+                                <option value="6">6人</option>
+                                <option value="7">7人</option>
+                                <option value="8">8人</option>
+                                <option value="9">9人</option>
+                                <option value="10">10人</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="font-size: 13px; color: #666; display: block; margin-bottom: 5px;">儿童（6折）</label>
+                            <select id="tourPurchaseChildCount" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px;">
+                                <option value="0">0人</option>
+                                <option value="1">1人</option>
+                                <option value="2">2人</option>
+                                <option value="3">3人</option>
+                                <option value="4">4人</option>
+                                <option value="5">5人</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="tourPurchaseContactName">联系人姓名 *</label>
+                    <input type="text" id="tourPurchaseContactName" placeholder="请输入联系人姓名">
+                </div>
+
+                <div class="form-group">
+                    <label for="tourPurchaseContactPhone">联系电话 *</label>
+                    <input type="tel" id="tourPurchaseContactPhone" placeholder="请输入联系电话">
+                </div>
+
+                <div class="form-group">
+                    <label for="tourPurchaseContactEmail">联系邮箱</label>
+                    <input type="email" id="tourPurchaseContactEmail" placeholder="请输入联系邮箱（选填）">
+                </div>
+
+                <div style="background: #fff8e6; padding: 15px; border-radius: 5px; text-align: right; margin-bottom: 15px;">
+                    <span style="font-size: 14px; color: #666;">总价：</span>
+                    <span id="tourPurchaseTotalPrice" style="font-size: 24px; color: #f60; font-weight: bold;">¥0</span>
+                </div>
+
+                <button type="button" id="tourPurchaseSubmit" class="auth-btn" style="background: linear-gradient(135deg, #458b00, #59b200);">确认预订</button>
+            </div>
+        </div>
+    </div>
+    `;
+    var modalContainer = document.createElement('div');
+    modalContainer.innerHTML = modalHTML;
+    document.body.appendChild(modalContainer);
 }
